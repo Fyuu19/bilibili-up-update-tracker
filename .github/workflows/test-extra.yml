@@ -1,0 +1,51 @@
+name: Test Bilibili Dynamic and Live
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Test APIs
+        run: |
+          python - <<'PY'
+          import asyncio
+          import json
+          from bilibili_api import user
+
+          async def main():
+              u = user.User(uid=6536560)
+
+              try:
+                  data = await asyncio.wait_for(
+                      u.get_dynamics_new(), timeout=30
+                  )
+                  items = data["items"]
+                  print("DYNAMIC_OK:", len(items))
+                  for item in items[:5]:
+                      print(item.get("id_str"), item.get("type"))
+              except Exception as e:
+                  print("DYNAMIC_ERROR:", repr(e))
+
+              try:
+                  data = await asyncio.wait_for(
+                      u.get_live_info(), timeout=30
+                  )
+                  print("LIVE_RESPONSE:", json.dumps(
+                      data, ensure_ascii=False
+                  ))
+              except Exception as e:
+                  print("LIVE_ERROR:", repr(e))
+
+          asyncio.run(main())
+          PY
