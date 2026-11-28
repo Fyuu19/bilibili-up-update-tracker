@@ -2,9 +2,9 @@ name: Monitor Bilibili UP
 
 on:
   schedule:
-    # 每天 10:00 UTC+8 (2:00 UTC)
-    - cron: '0 2 * * *'
-  workflow_dispatch:  # 允许手动触发
+    # 每15分钟检测一次
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 jobs:
   monitor:
