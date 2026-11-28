@@ -1,0 +1,40 @@
+name: Test Gmail
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send test email
+        env:
+          EMAIL_SMTP_HOST: ${{ secrets.EMAIL_SMTP_HOST }}
+          EMAIL_SMTP_PORT: ${{ secrets.EMAIL_SMTP_PORT }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import ssl
+          import smtplib
+          from email.message import EmailMessage
+
+          msg = EmailMessage()
+          msg["Subject"] = "B站监控系统：邮件测试成功"
+          msg["From"] = os.environ["EMAIL_USER"]
+          msg["To"] = os.environ["EMAIL_TO"]
+          msg.set_content("Gmail 通知功能正常。澄潇宇的B站更新监控系统已连接邮件服务。")
+
+          with smtplib.SMTP(
+              os.environ["EMAIL_SMTP_HOST"],
+              int(os.environ["EMAIL_SMTP_PORT"]),
+              timeout=30
+          ) as smtp:
+              smtp.starttls(context=ssl.create_default_context())
+              smtp.login(os.environ["EMAIL_USER"], os.environ["EMAIL_PASS"])
+              smtp.send_message(msg)
+
+          print("EMAIL_TEST_OK")
+          PY
