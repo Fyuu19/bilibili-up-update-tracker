@@ -6,46 +6,29 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Test APIs
+      - name: Test live room
         run: |
-          python - <<'PY'
-          import asyncio
+          python3 - <<'PY'
+          import urllib.request
           import json
-          from bilibili_api import user
 
-          async def main():
-              u = user.User(uid=6536560)
+          url = "https://api.live.bilibili.com/room/v1/Room/room_init?id=7607240"
 
-              try:
-                  data = await asyncio.wait_for(
-                      u.get_dynamics_new(), timeout=30
-                  )
-                  items = data["items"]
-                  print("DYNAMIC_OK:", len(items))
-                  for item in items[:5]:
-                      print(item.get("id_str"), item.get("type"))
-              except Exception as e:
-                  print("DYNAMIC_ERROR:", repr(e))
+          with urllib.request.urlopen(url, timeout=20) as response:
+              result = json.load(response)
 
-              try:
-                  data = await asyncio.wait_for(
-                      u.get_live_info(), timeout=30
-                  )
-                  print("LIVE_RESPONSE:", json.dumps(
-                      data, ensure_ascii=False
-                  ))
-              except Exception as e:
-                  print("LIVE_ERROR:", repr(e))
+          if result["code"] != 0:
+              raise RuntimeError(result["message"])
 
-          asyncio.run(main())
+          data = result["data"]
+
+          if data["uid"] != 6536560:
+              raise RuntimeError("UID mismatch")
+
+          print("LIVE_OK")
+          print("UID:", data["uid"])
+          print("ROOM_ID:", data["room_id"])
+          print("LIVE_STATUS:", data["live_status"])
           PY
