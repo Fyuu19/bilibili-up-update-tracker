@@ -1,0 +1,57 @@
+name: Bilibili Live Mail
+on:
+  workflow_dispatch:
+    inputs:
+      event:
+        description: 'Notification type'
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - live
+
+permissions: {}
+
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send Gmail notification
+        env:
+          EVENT: ${{ inputs.event }}
+          EMAIL_SMTP_HOST: ${{ secrets.EMAIL_SMTP_HOST }}
+          EMAIL_SMTP_PORT: ${{ secrets.EMAIL_SMTP_PORT }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import ssl
+          import smtplib
+          from email.message import EmailMessage
+          from datetime import datetime, timezone, timedelta
+
+          event = os.environ["EVENT"]
+          if event not in ("test", "live"):
+              raise ValueError("Invalid event")
+          msg = EmailMessage()
+          msg["From"] = os.environ["EMAIL_USER"]
+          msg["To"] = os.environ["EMAIL_TO"]
+          msg["Subject"] = "B站直播监控：云端邮件测试" if event == "test" else "【B站开播提醒】澄潇宇正在直播"
+          now = datetime.now(timezone(timedelta(hours=8)))
+          msg.set_content(
+              ("Mac 到 GitHub 再到 Gmail 的通知测试。" if event == "test" else "检测到澄潇宇开播，请前往直播间。")
+              + "\n发送时间（北京时间）：" + now.isoformat(timespec="seconds")
+              + "\nhttps://live.bilibili.com/7607240"
+          )
+          with smtplib.SMTP(os.environ["EMAIL_SMTP_HOST"], int(os.environ["EMAIL_SMTP_PORT"]), timeout=30) as smtp:
+              smtp.starttls(context=ssl.create_default_context())
+              smtp.login(os.environ["EMAIL_USER"], os.environ["EMAIL_PASS"])
+              refused = smtp.send_message(msg)
+              if refused:
+                  raise RuntimeError("Some recipients were refused")
+          print("EMAIL_SENT")
+          PY
