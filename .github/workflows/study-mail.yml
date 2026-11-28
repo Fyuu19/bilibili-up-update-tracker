@@ -1,0 +1,48 @@
+name: Study Update Mail
+run-name: Study mail ${{ inputs.event_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      event_id:
+        required: true
+        type: string
+      subject:
+        required: true
+        type: string
+      body:
+        required: true
+        type: string
+permissions: {}
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send update notification
+        env:
+          EVENT_ID: ${{ inputs.event_id }}
+          SUBJECT: ${{ inputs.subject }}
+          BODY: ${{ inputs.body }}
+          EMAIL_SMTP_HOST: ${{ secrets.EMAIL_SMTP_HOST }}
+          EMAIL_SMTP_PORT: ${{ secrets.EMAIL_SMTP_PORT }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: |
+          python3 - <<'PY'
+          import os, ssl, smtplib, re
+          from email.message import EmailMessage
+          if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", os.environ["EVENT_ID"]):
+              raise ValueError("Invalid event ID")
+          msg = EmailMessage()
+          msg["From"] = os.environ["EMAIL_USER"]
+          msg["To"] = os.environ["EMAIL_TO"]
+          msg["Subject"] = " ".join(os.environ["SUBJECT"].splitlines())[:180]
+          msg.set_content(os.environ["BODY"][:12000])
+          with smtplib.SMTP(os.environ["EMAIL_SMTP_HOST"], int(os.environ["EMAIL_SMTP_PORT"]), timeout=30) as smtp:
+              smtp.starttls(context=ssl.create_default_context())
+              smtp.login(os.environ["EMAIL_USER"], os.environ["EMAIL_PASS"])
+              if smtp.send_message(msg):
+                  raise RuntimeError("Recipient refused")
+          print("EMAIL_SENT")
+          PY
