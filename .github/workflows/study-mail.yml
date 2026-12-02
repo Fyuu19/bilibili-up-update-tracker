@@ -39,7 +39,18 @@ jobs:
           msg["To"] = os.environ["EMAIL_TO"]
           msg["Subject"] = " ".join(os.environ["SUBJECT"].splitlines())[:180]
           body = os.environ["BODY"]
-          if body.startswith("WRMAIL1:"):
+          if body.startswith("WRHTML1:"):
+              import io, json
+              with gzip.GzipFile(fileobj=io.BytesIO(base64.b64decode(body[8:], validate=True))) as gz:
+                  raw = gz.read(5_000_001)
+              if len(raw) > 5_000_000:
+                  raise ValueError("HTML mail too large")
+              data = json.loads(raw)
+              if set(data) != {"text", "html"} or not all(isinstance(v, str) for v in data.values()):
+                  raise ValueError("Invalid HTML mail payload")
+              msg.set_content(data["text"])
+              msg.add_alternative(data["html"], subtype="html")
+          elif body.startswith("WRMAIL1:"):
               body = gzip.decompress(base64.b64decode(body[8:], validate=True)).decode("utf-8")
               if len(body.encode("utf-8")) > 5_000_000:
                   raise ValueError("WeRead mail too large")
