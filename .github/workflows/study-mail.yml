@@ -30,7 +30,7 @@ jobs:
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
         run: |
           python3 - <<'PY'
-          import os, ssl, smtplib, re
+          import os, ssl, smtplib, re, base64, gzip
           from email.message import EmailMessage
           if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", os.environ["EVENT_ID"]):
               raise ValueError("Invalid event ID")
@@ -38,7 +38,14 @@ jobs:
           msg["From"] = os.environ["EMAIL_USER"]
           msg["To"] = os.environ["EMAIL_TO"]
           msg["Subject"] = " ".join(os.environ["SUBJECT"].splitlines())[:180]
-          msg.set_content(os.environ["BODY"][:12000])
+          body = os.environ["BODY"]
+          if body.startswith("WRMAIL1:"):
+              body = gzip.decompress(base64.b64decode(body[8:], validate=True)).decode("utf-8")
+              if len(body.encode("utf-8")) > 5_000_000:
+                  raise ValueError("WeRead mail too large")
+              msg.set_content(body)
+          else:
+              msg.set_content(body[:12000])
           with smtplib.SMTP(os.environ["EMAIL_SMTP_HOST"], int(os.environ["EMAIL_SMTP_PORT"]), timeout=30) as smtp:
               smtp.starttls(context=ssl.create_default_context())
               smtp.login(os.environ["EMAIL_USER"], os.environ["EMAIL_PASS"])
