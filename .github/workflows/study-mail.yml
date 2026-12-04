@@ -37,8 +37,8 @@ jobs:
           msg = EmailMessage()
           msg["From"] = os.environ["EMAIL_USER"]
           subject = " ".join(os.environ["SUBJECT"].splitlines())[:180]
-          is_daily = bool(re.fullmatch(r"【(?:公众号更新|B站更新)】\d{4}-\d{2}-\d{2} 今日更新汇总", subject))
-          msg["To"] = "fyuuone@gmail.com" if is_daily else os.environ["EMAIL_TO"]
+          is_summary = bool(re.fullmatch(r"【(?:公众号更新|B站更新)】\d{4}-\d{2}-\d{2} (?:今日更新汇总|新增汇总（\d+篇）)", subject))
+          msg["To"] = "fyuuone@gmail.com" if is_summary else os.environ["EMAIL_TO"]
           msg["Subject"] = subject
           body = os.environ["BODY"]
           if body.startswith("WRHTML1:"):
